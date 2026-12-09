@@ -69,14 +69,48 @@ async function getTranscriber(modelQuality: "fast" | "accurate"): Promise<Automa
     note: "First run downloads the AI model and may take a minute."
   });
 
+  const fileProgressMap = new Map<string, number>();
+  let maxOverallDownloadPct = 0;
+  let lastProgressEmitAt = 0;
+
   const progressCallback = (info: ModelProgressEvent) => {
     if (info.status === "progress" && typeof info.progress === "number") {
-      const p = Math.round(info.progress * 0.9); // scale to 90%
+      const fileKey = info.file || "model";
+      const filePct = Math.max(0, Math.min(100, info.progress));
+      const prevFilePct = fileProgressMap.get(fileKey) ?? 0;
+      fileProgressMap.set(fileKey, Math.max(prevFilePct, filePct));
+
+      const now = Date.now();
+      if (filePct < 100 && now - lastProgressEmitAt < 150) {
+        return;
+      }
+
+      // Weight heavy .onnx model files higher than small .json config files
+      let weightedSum = 0;
+      let totalWeight = 0;
+      for (const [name, pct] of fileProgressMap.entries()) {
+        const w = name.endsWith(".onnx") ? 10 : 1;
+        weightedSum += pct * w;
+        totalWeight += w;
+      }
+
+      const avgPct = totalWeight > 0 ? weightedSum / totalWeight : filePct;
+      // Keep monotonic and cap at 95% during file download until pipeline finishes loading
+      const scaledPct = Math.min(95, Math.max(5, Math.round(avgPct * 0.95)));
+      if (scaledPct < maxOverallDownloadPct) {
+        return;
+      }
+      if (scaledPct === maxOverallDownloadPct && filePct < 100) {
+        return;
+      }
+      maxOverallDownloadPct = scaledPct;
+      lastProgressEmitAt = now;
+
       self.postMessage({
         type: "status",
         status: "loading-model",
-        progress: 10 + p,
-        detail: `Downloading model files: ${info.file || ""} (${Math.round(info.progress)}%)...`,
+        progress: maxOverallDownloadPct,
+        detail: "Downloading AI model...",
         note: "First run downloads the AI model and may take a minute."
       });
     }

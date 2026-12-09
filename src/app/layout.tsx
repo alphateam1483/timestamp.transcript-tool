@@ -1,10 +1,29 @@
 import type { Metadata } from "next";
+import { Syne, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
+const syne = Syne({
+  subsets: ["latin"],
+  variable: "--font-syne",
+  display: "swap",
+});
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-plus-jakarta",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "Timestamp Transcript - Turn Videos into Text with Timestamps",
+  title: "Timestamp Transcript — Studio Console",
   description:
-    "Free browser-based speech-to-text transcription with timestamps. Supports MP4, MP3, WAV, M4A, and YouTube links. Fast and accurate multilingual Whisper AI, Hinglish conversion, and instant TXT/SRT export.",
+    "Turn YouTube links and local audio or video files into accurate, clickable timestamped transcripts. In-browser Whisper AI, Indic script switching, and instant TXT/SRT/VTT/JSON/Markdown export.",
   keywords: [
     "transcription",
     "timestamps",
@@ -12,9 +31,22 @@ export const metadata: Metadata = {
     "video to text",
     "hinglish",
     "youtube transcript",
-    "srt generator"
-  ]
+    "srt generator",
+    "vtt generator",
+  ],
 };
+
+const themeInitScript = `
+(function() {
+  try {
+    var stored = localStorage.getItem("tt_theme");
+    var theme = stored === "light" || stored === "dark" ? stored : "dark";
+    document.documentElement.setAttribute("data-theme", theme);
+  } catch (e) {
+    document.documentElement.setAttribute("data-theme", "dark");
+  }
+})();
+`;
 
 export default function RootLayout({
   children,
@@ -22,8 +54,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark h-full antialiased">
-      <body className="min-h-full flex flex-col bg-slate-950 text-slate-100 font-sans selection:bg-indigo-500 selection:text-white">
+    <html
+      lang="en"
+      data-theme="dark"
+      suppressHydrationWarning
+      className={`${syne.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} h-full antialiased`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="min-h-full flex flex-col bg-canvas text-ink font-sans selection:bg-accent selection:text-accent-ink">
         {children}
       </body>
     </html>

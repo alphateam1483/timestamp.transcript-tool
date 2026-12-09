@@ -63,11 +63,27 @@ export function useWhisper() {
             const data = event.data;
 
             if (data.type === "status") {
-              setProgressState({
-                status: data.status,
-                progress: data.progress,
-                detail: data.detail,
-                note: data.note
+              const nextProgress = Math.max(0, Math.min(100, Math.round(data.progress ?? 0)));
+              setProgressState((prev) => {
+                // Keep loading-model progress monotonically non-decreasing
+                const clampedProgress =
+                  data.status === "loading-model" && prev.status === "loading-model"
+                    ? Math.max(prev.progress, nextProgress)
+                    : nextProgress;
+
+                if (
+                  prev.status === data.status &&
+                  prev.progress === clampedProgress &&
+                  prev.detail === data.detail
+                ) {
+                  return prev;
+                }
+                return {
+                  status: data.status,
+                  progress: clampedProgress,
+                  detail: data.detail,
+                  note: data.note
+                };
               });
             } else if (data.type === "partial") {
               let segText = data.segment.text;
